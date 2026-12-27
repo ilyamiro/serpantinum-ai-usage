@@ -155,7 +155,6 @@ Popup {
                             plugin: root.plugin
                             assistant: tab.modelData
                             size: root.plugin.s(18)
-                            color: tab.picked ? root.plugin.theme.text : root.plugin.theme.subtext0
                         }
                     }
                 }

@@ -309,7 +309,6 @@ PanelWindow {
                             plugin: root.plugin
                             assistant: line.modelData.id
                             size: root.s(15)
-                            color: root.plugin.theme.subtext0
                         }
 
                         PluginText {

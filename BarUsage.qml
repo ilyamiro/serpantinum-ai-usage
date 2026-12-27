@@ -145,7 +145,6 @@ BarFace {
                     plugin: root.plugin
                     assistant: chip.modelData.id
                     size: root.s(14)
-                    color: chip.tint
                 }
 
                 PluginText {

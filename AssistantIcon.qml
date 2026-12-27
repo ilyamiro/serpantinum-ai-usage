@@ -7,20 +7,19 @@ Item {
     property var plugin: null
     property string assistant: ""
     property real size: 16
-    property color color: plugin.theme.text
 
     implicitWidth: size
     implicitHeight: size
 
     Image {
         anchors.fill: parent
-        source: root.assistant !== "" ? root.plugin.dir + "icons/" + root.assistant + ".svg" : ""
+        source: root.assistant !== "" ? root.plugin.dir + "icons/" + root.assistant + (root.assistant === "antigravity" ? ".png" : ".svg") : ""
         sourceSize: Qt.size(Math.ceil(root.size * 2), Math.ceil(root.size * 2))
         fillMode: Image.PreserveAspectFit
-        layer.enabled: true
+        layer.enabled: root.assistant === "opencode"
         layer.effect: MultiEffect {
             colorization: 1
-            colorizationColor: root.color
+            colorizationColor: root.plugin.theme.text
         }
     }
 }
