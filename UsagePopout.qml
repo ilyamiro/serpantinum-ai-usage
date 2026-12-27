@@ -324,6 +324,7 @@ PanelWindow {
                         PluginText {
                             visible: line.windows.length === 0
                             text: root.main.summary(line.modelData)
+                            textFormat: Text.PlainText
                             font.pixelSize: root.s(12)
                             color: root.plugin.theme.subtext0
                         }

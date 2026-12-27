@@ -45,7 +45,7 @@ PluginMain {
         checked = Date.now();
         for (const id in names) {
             pending++;
-            plugin.exec(["python3", plugin.path + "/usage.py", id, plugin.cacheDir].concat(online ? [] : ["--offline"]), (code, out, err) => {
+            plugin.exec(["python3", "-I", plugin.path + "/usage.py", id, plugin.cacheDir].concat(online ? [] : ["--offline"]), (code, out, err) => {
                 pending--;
                 if (allowed) store(id, code, out, err);
                 if (pending === 0 && outdated) refresh();

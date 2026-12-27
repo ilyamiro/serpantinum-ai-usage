@@ -108,7 +108,7 @@ def scan_file(db, path, markers, parse):
                 row = parse(json.loads(line), state, path)
                 if row:
                     save(db, *row)
-            except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+            except (ValueError, KeyError, TypeError, AttributeError, OverflowError, RecursionError):
                 continue
     db.execute("REPLACE INTO files VALUES (?, ?, ?)", (str(path), info.st_size if packed else offset, json.dumps(state)))
 
@@ -253,7 +253,7 @@ def opencode_usage(db):
             cache = tokens.get("cache") or {}
             save(db, key, entry["time"]["created"] / 1000, entry.get("modelID") or (entry.get("model") or {}).get("id") or "",
                  tokens.get("input", 0) + cache.get("write", 0), tokens.get("output", 0) + tokens.get("reasoning", 0), cache.get("read", 0))
-        except (ValueError, KeyError, TypeError, AttributeError):
+        except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
             continue
 
 
@@ -426,7 +426,9 @@ def main():
         print(json.dumps({"found": False}))
         return
     os.nice(10)
-    with closing(sqlite3.connect(Path(folder) / (assistant + ".db"), timeout=30)) as db:
+    cache = Path(folder) / (assistant + ".db")
+    cache.touch(0o600)
+    with closing(sqlite3.connect(cache, timeout=30)) as db:
         if db.execute("PRAGMA user_version").fetchone()[0] != CACHE:
             db.executescript(f"DROP TABLE IF EXISTS usage; DROP TABLE IF EXISTS files; PRAGMA user_version = {CACHE};")
         db.executescript(
@@ -436,6 +438,7 @@ def main():
             "CREATE TABLE IF NOT EXISTS limits (id INTEGER PRIMARY KEY, time REAL, plan TEXT, limits TEXT);")
         db.execute("DELETE FROM usage WHERE time < ?", (since,))
         db.execute("DELETE FROM replies WHERE key NOT IN (SELECT key FROM usage)")
+        db.executemany("DELETE FROM files WHERE path = ?", [row for row in db.execute("SELECT path FROM files").fetchall() if not os.path.exists(row[0])])
         try:
             collect_usage(db)
         except (OSError, sqlite3.Error) as error:
