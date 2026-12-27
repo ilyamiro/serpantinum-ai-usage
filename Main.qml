@@ -59,10 +59,10 @@ PluginMain {
             return;
         }
         let report = { "found": false };
+        if (err.trim() !== "") plugin.log.warn(id + ": " + err.trim());
         if (code === 0) {
             report = JSON.parse(out);
         } else {
-            plugin.log.warn(id + ": " + err.trim());
             if (reports[id]) report = Object.assign({}, reports[id], { "problem": "failed" });
         }
         if (report.found) {
@@ -93,7 +93,7 @@ PluginMain {
 
     function compact(count) {
         for (const [size, unit] of [[1e9, "B"], [1e6, "M"], [1e3, "K"]]) {
-            if (count >= size) return (count / size).toFixed(count < size * 100 ? 1 : 0).replace(/\.0$/, "") + unit;
+            if (count >= size * 0.9995) return (count / size).toFixed(count < size * 100 ? 1 : 0).replace(/\.0$/, "") + unit;
         }
         return String(count);
     }
@@ -113,6 +113,7 @@ PluginMain {
     }
 
     function shortSpan(minutes) {
+        if (minutes <= 0) return "";
         const hours = Math.round(minutes / 60);
         return hours < 24 ? hours + unit("hours", "h") : Math.round(hours / 24) + unit("days", "d");
     }

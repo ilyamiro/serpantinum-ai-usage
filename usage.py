@@ -1,3 +1,4 @@
+import http.client
 import json
 import os
 import re
@@ -20,6 +21,8 @@ except ImportError:
     zstd = None
 
 DAYS = 7
+CACHE = 2
+UNREADABLE = (OSError, EOFError, zstd.ZstdError) if zstd else (OSError, EOFError)
 HOME = Path.home()
 CLAUDE = Path(os.environ.get("CLAUDE_CONFIG_DIR") or HOME / ".claude")
 CODEX = Path(os.environ.get("CODEX_HOME") or HOME / ".codex")
@@ -32,6 +35,11 @@ since = (today - timedelta(days=DAYS - 1)).timestamp()
 
 class Problem(Exception):
     pass
+
+
+class StayOnHost(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *request):
+        return None
 
 
 def read_json(path):
@@ -60,7 +68,7 @@ def fetch(url, token, headers):
         "User-Agent": "serpantinum-ai-usage",
         **headers,
     })
-    with urllib.request.urlopen(request, timeout=15) as answer:
+    with urllib.request.build_opener(StayOnHost).open(request, timeout=15) as answer:
         return json.load(answer)
 
 
@@ -70,52 +78,74 @@ def limit(minutes, used, resets, name=""):
 
 def scan(db, paths, markers, parse):
     for path in paths:
-        info = path.stat()
-        if info.st_mtime < since:
-            continue
-        row = db.execute("SELECT offset, state FROM files WHERE path = ?", (str(path),)).fetchone()
-        offset, state = (row[0], json.loads(row[1])) if row and row[0] <= info.st_size else (0, {})
-        if offset == info.st_size:
-            continue
-        packed = path.suffix == ".zst"
-        if packed and zstd is None:
-            continue
-        with zstd.open(path) if packed else path.open("rb") as lines:
-            if not packed:
-                lines.seek(offset)
-            for line in lines:
-                if not line.endswith(b"\n"):
-                    break
-                offset += len(line)
-                if not any(marker in line for marker in markers):
-                    continue
-                try:
-                    row = parse(json.loads(line), state, path)
-                    if row:
-                        save(db, *row)
-                except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
-                    continue
-        db.execute("REPLACE INTO files VALUES (?, ?, ?)", (str(path), info.st_size if packed else offset, json.dumps(state)))
+        try:
+            scan_file(db, path, markers, parse)
+        except UNREADABLE as error:
+            print(f"{path}: {error}", file=sys.stderr)
 
 
-def save(db, key, moment, model, fresh, output, cached):
+def scan_file(db, path, markers, parse):
+    info = path.stat()
+    if info.st_mtime < since:
+        return
+    row = db.execute("SELECT offset, state FROM files WHERE path = ?", (str(path),)).fetchone()
+    offset, state = (row[0], json.loads(row[1])) if row and row[0] <= info.st_size else (0, {})
+    if offset == info.st_size:
+        return
+    packed = path.suffix == ".zst"
+    if packed and zstd is None:
+        return
+    with zstd.open(path) if packed else path.open("rb") as lines:
+        if not packed:
+            lines.seek(offset)
+        for line in lines:
+            if not line.endswith(b"\n"):
+                break
+            offset += len(line)
+            if not any(marker in line for marker in markers):
+                continue
+            try:
+                row = parse(json.loads(line), state, path)
+                if row:
+                    save(db, *row)
+            except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+                continue
+    db.execute("REPLACE INTO files VALUES (?, ?, ?)", (str(path), info.st_size if packed else offset, json.dumps(state)))
+
+
+def save(db, key, moment, model, fresh, output, cached, session=None):
     if moment < since or fresh + output + cached <= 0:
         return
     db.execute(
         "INSERT INTO usage VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (key) DO UPDATE SET time = excluded.time, model = excluded.model,"
         " input = excluded.input, output = excluded.output, cached = excluded.cached WHERE excluded.output >= usage.output",
         (key, moment, model, fresh, output, cached))
+    if session:
+        db.execute("INSERT OR IGNORE INTO replies VALUES (?, ?)", (session, key))
 
 
 def claude_line(entry, state, path):
+    if entry["type"] == "cost-state":
+        start = entry["startTime"] / 1000
+        models = {}
+        for model, used in entry["modelUsage"].items():
+            counts = (used["inputTokens"] + used["cacheCreationInputTokens"], used["outputTokens"], used["cacheReadInputTokens"])
+            model = model.removesuffix("[1m]")
+            models[model] = [sum(pair) for pair in zip(counts, models.get(model, (0, 0, 0)))]
+        state.setdefault("totals", []).append(
+            {"start": start, "session": entry["sessionId"], "time": max(start, state.get("last", 0)), "until": None, "models": models})
+        return None
     if entry["type"] != "assistant":
         return None
     message = entry["message"]
     usage = message["usage"]
+    moment = state["last"] = seconds(entry["timestamp"])
+    for total in state.get("totals", []):
+        total["until"] = total["until"] or moment
     return (
-        f"{message['id']}:{entry.get('requestId')}", seconds(entry["timestamp"]), message["model"],
+        f"{message['id']}:{entry.get('requestId')}", moment, message["model"],
         usage.get("input_tokens", 0) + usage.get("cache_creation_input_tokens", 0),
-        usage.get("output_tokens", 0), usage.get("cache_read_input_tokens", 0),
+        usage.get("output_tokens", 0), usage.get("cache_read_input_tokens", 0), entry["sessionId"],
     )
 
 
@@ -151,7 +181,39 @@ def antigravity_line(entry, state, path):
 
 
 def claude_usage(db):
-    scan(db, (CLAUDE / "projects").rglob("*.jsonl"), [b'"usage"'], claude_line)
+    scan(db, (CLAUDE / "projects").rglob("*.jsonl"), [b'"usage"', b'"cost-state"'], claude_line)
+    claude_background(db)
+
+
+def claude_background(db):
+    processes = {}
+    for (state,) in db.execute("SELECT state FROM files"):
+        for total in json.loads(state).get("totals", []):
+            if total["start"] >= since:
+                processes.setdefault(total["start"], []).append(total)
+    sessions = {}
+    for session, key, *reply in db.execute("SELECT session, key, time, model, input, output, cached FROM replies JOIN usage USING (key)"):
+        sessions.setdefault(session, {})[key] = reply
+    for start, totals in processes.items():
+        own = {key for total in totals for key in sessions.get(total["session"], ())}
+        replies = {key: reply for held in sessions.values() if not own.isdisjoint(held) for key, reply in held.items()}
+        db.execute("DELETE FROM usage WHERE key GLOB ?", (f"background:{start}:*",))
+        counted = {}
+        for index, total in enumerate(sorted(totals, key=lambda total: total["time"])):
+            replied = {}
+            for moment, model, *counts in replies.values():
+                if start <= moment and (total["until"] is None or moment < total["until"]):
+                    replied[model] = [sum(pair) for pair in zip(counts, replied.get(model, (0, 0, 0)))]
+            extra = {model: [max(0, whole - seen) for whole, seen in zip(counts, replied.get(model, (0, 0, 0)))] for model, counts in total["models"].items()}
+            for kind in range(3):
+                room = max(0, sum(counts[kind] for counts in total["models"].values()) - sum(counts[kind] for counts in replied.values()))
+                claimed = sum(counts[kind] for counts in extra.values())
+                for counts in extra.values():
+                    counts[kind] = counts[kind] * min(room, claimed) // max(1, claimed)
+            for model, counts in extra.items():
+                before = counted.get(model, (0, 0, 0))
+                save(db, f"background:{start}:{index}:{model}", total["time"], model, *(max(0, new - old) for new, old in zip(counts, before)))
+                counted[model] = [max(pair) for pair in zip(counts, before)]
 
 
 def codex_usage(db):
@@ -183,13 +245,16 @@ def opencode_usage(db):
                 "SELECT m.id, m.data FROM session_message m JOIN session_v2 s ON s.id = m.session_id"
                 " WHERE m.time_created >= ? AND (s.fork_session_id IS NULL OR m.time_created >= s.time_created)", (since * 1000,))
     for key, data in rows:
-        entry = json.loads(data)
-        tokens = entry.get("tokens")
-        if not tokens:
+        try:
+            entry = json.loads(data)
+            tokens = entry.get("tokens")
+            if not tokens:
+                continue
+            cache = tokens.get("cache") or {}
+            save(db, key, entry["time"]["created"] / 1000, entry.get("modelID") or (entry.get("model") or {}).get("id") or "",
+                 tokens.get("input", 0) + cache.get("write", 0), tokens.get("output", 0) + tokens.get("reasoning", 0), cache.get("read", 0))
+        except (ValueError, KeyError, TypeError, AttributeError):
             continue
-        cache = tokens.get("cache") or {}
-        save(db, key, entry["time"]["created"] / 1000, entry.get("modelID") or (entry.get("model") or {}).get("id") or "",
-             tokens.get("input", 0) + cache.get("write", 0), tokens.get("output", 0) + tokens.get("reasoning", 0), cache.get("read", 0))
 
 
 def claude_limits():
@@ -220,13 +285,18 @@ def codex_limits():
     if login.get("OPENAI_API_KEY") and not login.get("tokens"):
         return "", []
     server = subprocess.Popen([program("codex"), "app-server"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    pending = bytearray()
     try:
-        ask(server, 1, "initialize", {"clientInfo": {"name": "serpantinum-ai-usage", "version": "1"}})
+        ask(server, pending, 1, "initialize", {"clientInfo": {"name": "serpantinum-ai-usage", "version": "1"}})
         server.stdin.write(b'{"method":"initialized","params":{}}\n')
-        answer = ask(server, 2, "account/rateLimits/read", {})
+        answer = ask(server, pending, 2, "account/rateLimits/read", {})
     finally:
         server.terminate()
-        server.wait()
+        try:
+            server.wait(5)
+        except subprocess.TimeoutExpired:
+            server.kill()
+            server.wait()
     if "error" in answer:
         raise Problem("signed_out" if "auth" in answer["error"]["message"] else "failed")
     answer = answer["result"]
@@ -241,17 +311,18 @@ def codex_limits():
     return (main.get("planType") or "").replace("_", " ").capitalize(), limits
 
 
-def ask(server, number, method, params):
+def ask(server, pending, number, method, params):
     server.stdin.write(json.dumps({"id": number, "method": method, "params": params}).encode() + b"\n")
     server.stdin.flush()
-    pending = b""
     end = time.monotonic() + 15
     while select.select([server.stdout], [], [], max(0, end - time.monotonic()))[0]:
         chunk = os.read(server.stdout.fileno(), 65536)
         if not chunk:
             break
-        *lines, pending = (pending + chunk).split(b"\n")
-        for line in lines:
+        pending += chunk
+        while b"\n" in pending:
+            line, _, rest = pending.partition(b"\n")
+            pending[:] = rest
             answer = json.loads(line)
             if answer.get("id") == number:
                 return answer
@@ -334,10 +405,10 @@ def read_limits(db, collect, online):
         problem = str(error)
     except urllib.error.HTTPError as error:
         problem = "expired" if error.code in (401, 403) else "failed"
+    except (BrokenPipeError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError, sqlite3.Error):
+        problem = "failed"
     except (OSError, subprocess.SubprocessError):
         problem = "offline"
-    except (ValueError, KeyError, TypeError, AttributeError, sqlite3.Error):
-        problem = "failed"
     checked, plan, limits = db.execute("SELECT time, plan, limits FROM limits").fetchone() or (0, "", "[]")
     if problem in ("failed", "offline") and time.time() - checked < 900:
         problem = ""
@@ -356,12 +427,19 @@ def main():
         return
     os.nice(10)
     with closing(sqlite3.connect(Path(folder) / (assistant + ".db"), timeout=30)) as db:
+        if db.execute("PRAGMA user_version").fetchone()[0] != CACHE:
+            db.executescript(f"DROP TABLE IF EXISTS usage; DROP TABLE IF EXISTS files; PRAGMA user_version = {CACHE};")
         db.executescript(
             "CREATE TABLE IF NOT EXISTS usage (key TEXT PRIMARY KEY, time REAL, model TEXT, input INT, output INT, cached INT) WITHOUT ROWID;"
             "CREATE TABLE IF NOT EXISTS files (path TEXT PRIMARY KEY, offset INT, state TEXT) WITHOUT ROWID;"
+            "CREATE TABLE IF NOT EXISTS replies (session TEXT, key TEXT, PRIMARY KEY (session, key)) WITHOUT ROWID;"
             "CREATE TABLE IF NOT EXISTS limits (id INTEGER PRIMARY KEY, time REAL, plan TEXT, limits TEXT);")
         db.execute("DELETE FROM usage WHERE time < ?", (since,))
-        collect_usage(db)
+        db.execute("DELETE FROM replies WHERE key NOT IN (SELECT key FROM usage)")
+        try:
+            collect_usage(db)
+        except (OSError, sqlite3.Error) as error:
+            print(error, file=sys.stderr)
         db.commit()
         report = {"found": True, **read_limits(db, collect_limits, "--offline" not in sys.argv)}
         db.commit()

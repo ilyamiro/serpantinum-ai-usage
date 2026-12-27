@@ -18,7 +18,7 @@ It needs `python3`. Add **AI Usage** to the bar, hover it for a summary and clic
 
 ## Where the numbers come from
 
-Tokens are counted on your computer, from the files the assistants keep themselves. Every reply they saved counts, whichever provider answered it. Requests that Claude Code makes without saving a reply, such as naming a session, are not in them.
+Tokens are counted on your computer, from the files the assistants keep themselves. Every reply they saved counts, whichever provider answered it. Requests that Claude Code makes in the background without saving a reply, such as compacting a session, are worked out from the totals it writes when a session ends, so they show up then.
 
 Limits come from each service, with the sign-in the assistant already has:
 
