@@ -430,7 +430,7 @@ ASSISTANTS = {
     "claude": ([CLAUDE / "projects", CLAUDE / ".credentials.json"], claude_usage, claude_limits),
     "codex": ([CODEX / "sessions", CODEX / "auth.json"], codex_usage, codex_limits),
     "antigravity": (ANTIGRAVITY, antigravity_usage, antigravity_limits),
-    "opencode": ([OPENCODE], opencode_usage, opencode_limits),
+    "opencode": ([OPENCODE / "opencode.db", OPENCODE / "auth.json"], opencode_usage, opencode_limits),
 }
 
 
