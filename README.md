@@ -27,7 +27,7 @@ Limits come from each service, with the sign-in the assistant already has:
 | Claude Code | Asks `api.anthropic.com` with the sign-in in `~/.claude`. It is only read, so when it has expired, open Claude Code once |
 | Codex | Asks the `codex` command |
 | Antigravity | Asks the `agy` command |
-| OpenCode | Asks `opencode.ai` with your saved key, for the Go plan |
+| OpenCode | Asks `opencode.ai`, or the OpenCode server you signed in to, with your saved sign-in, for the Go plan |
 
 The plugin never changes or logs a sign-in, and sends it nowhere else. `codex` and `agy` start as they always do, so they may renew their own sign-in, update themselves or connect to the MCP servers you set up for them. API keys and other plans without limits show only tokens.
 

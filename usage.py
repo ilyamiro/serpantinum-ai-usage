@@ -10,6 +10,7 @@ import sys
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from contextlib import closing
 from datetime import datetime, timedelta
@@ -298,7 +299,10 @@ def codex_limits():
             server.kill()
             server.wait()
     if "error" in answer:
-        raise Problem("signed_out" if "auth" in answer["error"]["message"] else "failed")
+        message = answer["error"]["message"]
+        if message.startswith("chatgpt authentication required"):
+            return "", []
+        raise Problem("signed_out" if message.startswith("codex account authentication required") or "failed: 401" in message else "failed")
     answer = answer["result"]
     main = answer["rateLimits"]
     limits = []
@@ -307,8 +311,12 @@ def codex_limits():
         for window in (bucket.get("primary"), bucket.get("secondary")):
             if window:
                 limits.append(limit(window.get("windowDurationMins") or 0, window["usedPercent"], window.get("resetsAt"), name))
+    spending = main.get("individualLimit")
+    if spending:
+        limits.append(limit(43200, 100 - spending["remainingPercent"], spending.get("resetsAt")))
     limits.sort(key=lambda entry: entry["name"] != "")
-    return (main.get("planType") or "").replace("_", " ").capitalize(), limits
+    plan = re.sub(r"^self_serve_|_cbp_.*|_usage_based$", "", main.get("planType") or "")
+    return plan.replace("_", " ").capitalize(), limits
 
 
 def ask(server, pending, number, method, params):
@@ -355,24 +363,31 @@ def opencode_limits():
     if (OPENCODE / "opencode.db").is_file():
         with opencode_store() as store:
             if store.execute("SELECT 1 FROM sqlite_master WHERE name = 'credential'").fetchone():
-                for (value,) in store.execute(
-                        "SELECT value FROM credential WHERE active = 1 AND integration_id IN ('opencode-go', 'opencode') ORDER BY integration_id DESC"):
-                    login = json.loads(value)
-                    if login.get("type") == "key":
-                        logins.append((login["key"], "zen", {}))
-                    elif login.get("type") == "oauth":
-                        organization = (login.get("metadata") or {}).get("orgID")
-                        logins.append((login["access"], "inference", {"x-opencode-org-id": organization} if organization else {}))
+                for name in ("opencode-go", "opencode"):
+                    row = store.execute(
+                        "SELECT value FROM credential WHERE integration_id = ? ORDER BY active DESC, time_created DESC, id DESC LIMIT 1", (name,)).fetchone()
+                    if row:
+                        logins.append(json.loads(row[0]))
     saved = read_json(OPENCODE / "auth.json")
-    logins += [(saved[name]["key"], "zen", {}) for name in ("opencode-go", "opencode") if (saved.get(name) or {}).get("key")]
-    refused = False
-    for token, gateway, headers in logins:
+    logins += [saved.get(name) or {} for name in ("opencode-go", "opencode")]
+    problem = ""
+    for login in logins:
+        token = login.get("access") or login.get("key")
+        if not token:
+            continue
+        if 0 < login.get("expires", 0) <= time.time() * 1000:
+            problem = "expired"
+            continue
+        details = login.get("metadata") or {}
+        server = urllib.parse.urlsplit(details.get("server") or "https://opencode.ai")
+        host = "https://opencode.ai" if server.hostname == "console.opencode.ai" else f"{server.scheme}://{server.netloc}"
         try:
-            answer = fetch(f"https://opencode.ai/{gateway}/go/v1/usage", token, headers)
+            answer = fetch(host + "/zen/go/v1/usage", token, {"x-opencode-org-id": details["orgID"]} if details.get("orgID") else {})
         except urllib.error.HTTPError as error:
             if error.code not in (401, 403):
                 raise
-            refused = refused or error.code == 401
+            if error.code == 401:
+                problem = problem or "signed_out"
             continue
         limits = []
         for key, minutes in (("rolling", 300), ("weekly", 10080), ("monthly", 43200)):
@@ -381,8 +396,8 @@ def opencode_limits():
                 used = 100 if window.get("status") == "rate-limited" else window["percent"]
                 limits.append(limit(minutes, used, window.get("resetsAt") and seconds(window["resetsAt"])))
         return "Go", limits
-    if refused:
-        raise Problem("signed_out")
+    if problem:
+        raise Problem(problem)
     return "", []
 
 
