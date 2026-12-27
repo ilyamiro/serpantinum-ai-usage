@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "id": "serpantinum.ai-usage",
+  "name": "@name",
+  "version": "1.0.0",
+  "description": "@description",
+  "authors": ["ilyamiro"],
+  "license": "MIT",
+  "homepage": "https://github.com/ilyamiro/serpantinum-ai-usage",
+  "tags": ["ai", "claude code", "codex", "antigravity", "opencode", "usage", "limits", "tokens"],
+  "api": 1,
+  "icon": "󰚩",
+  "i18n": "i18n",
+  "permissions": ["exec", "network"],
+  "main": "Main.qml",
+  "contributes": {
+    "barModules": [
+      { "id": "usage", "name": "@name", "icon": "󰚩", "face": "BarUsage.qml" }
+    ],
+    "popups": [
+      { "id": "usage", "file": "UsagePopup.qml", "width": 440, "height": 680 }
+    ],
+    "menuItems": [
+      { "id": "usage", "name": "@name", "icon": "󰚩", "action": { "popup": "usage" } }
+    ],
+    "settings": [
+      {
+        "key": "show",
+        "type": "select",
+        "label": "@set_show",
+        "default": "all",
+        "options": [
+          { "value": "all", "label": "@show_all" },
+          { "value": "closest", "label": "@show_closest" }
+        ]
+      },
+      { "key": "showPercent", "type": "switch", "label": "@set_percent", "default": true }
+    ]
+  }
+}
