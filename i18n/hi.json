@@ -17,6 +17,7 @@
   "hour_limit": "{n} घंटे की सीमा",
   "weekly_limit": "साप्ताहिक सीमा",
   "monthly_limit": "मासिक सीमा",
+  "spend_limit": "खर्च की सीमा",
   "resets_in": "{time} में रीसेट",
   "signed_out": "सीमाएँ देखने के लिए {name} में साइन इन करें",
   "expired": "साइन-इन नवीनीकृत करने के लिए {name} खोलें",

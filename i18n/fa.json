@@ -17,6 +17,7 @@
   "hour_limit": "محدودیت {n} ساعته",
   "weekly_limit": "محدودیت هفتگی",
   "monthly_limit": "محدودیت ماهانه",
+  "spend_limit": "محدودیت هزینه",
   "resets_in": "بازنشانی تا {time} دیگر",
   "signed_out": "برای دیدن محدودیت‌ها وارد {name} شوید",
   "expired": "برای تمدید ورود، {name} را باز کنید",

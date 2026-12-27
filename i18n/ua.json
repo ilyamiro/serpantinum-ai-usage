@@ -17,6 +17,7 @@
   "hour_limit": "Ліміт на {n} год",
   "weekly_limit": "Тижневий ліміт",
   "monthly_limit": "Місячний ліміт",
+  "spend_limit": "Ліміт витрат",
   "resets_in": "Скидання через {time}",
   "signed_out": "Увійдіть у {name}, щоб побачити ліміти",
   "expired": "Відкрийте {name}, щоб оновити вхід",

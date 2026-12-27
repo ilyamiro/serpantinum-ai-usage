@@ -17,6 +17,7 @@
   "hour_limit": "Batas {n} jam",
   "weekly_limit": "Batas mingguan",
   "monthly_limit": "Batas bulanan",
+  "spend_limit": "Batas pengeluaran",
   "resets_in": "Direset dalam {time}",
   "signed_out": "Masuk ke {name} untuk melihat batasnya",
   "expired": "Buka {name} untuk memperbarui login",

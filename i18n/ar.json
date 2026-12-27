@@ -17,6 +17,7 @@
   "hour_limit": "حد {n} ساعات",
   "weekly_limit": "الحد الأسبوعي",
   "monthly_limit": "الحد الشهري",
+  "spend_limit": "حد الإنفاق",
   "resets_in": "يتجدد خلال {time}",
   "signed_out": "سجّل الدخول إلى {name} لرؤية حدوده",
   "expired": "افتح {name} لتجديد تسجيل الدخول",

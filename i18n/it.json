@@ -17,6 +17,7 @@
   "hour_limit": "Limite di {n} ore",
   "weekly_limit": "Limite settimanale",
   "monthly_limit": "Limite mensile",
+  "spend_limit": "Limite di spesa",
   "resets_in": "Si azzera tra {time}",
   "signed_out": "Accedi a {name} per vedere i suoi limiti",
   "expired": "Apri {name} per rinnovare l’accesso",

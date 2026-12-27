@@ -17,6 +17,7 @@
   "hour_limit": "Limiet van {n} uur",
   "weekly_limit": "Weeklimiet",
   "monthly_limit": "Maandlimiet",
+  "spend_limit": "Bestedingslimiet",
   "resets_in": "Reset over {time}",
   "signed_out": "Meld je aan bij {name} om de limieten te zien",
   "expired": "Open {name} om de aanmelding te vernieuwen",

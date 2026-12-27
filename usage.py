@@ -278,6 +278,27 @@ def claude_limits():
     return (login.get("subscriptionType") or "").capitalize(), limits
 
 
+CODEX_PLANS = {
+    "pro": "Pro 200",
+    "prolite": "Pro 100",
+    "promax": "Pro 500",
+    "team": "Business",
+    "self_serve_business_usage_based": "Business",
+    "self_serve_business_prolite": "Business Premium",
+    "business": "Enterprise",
+    "ent26": "Enterprise",
+    "enterprise_cbp_automation": "Enterprise (Automation)",
+    "enterprise_cbp_usage_based": "Enterprise",
+    "hc_consumption": "Enterprise",
+    "law": "Enterprise",
+    "finserv": "Enterprise",
+    "edu_plus": "Edu Plus",
+    "edu_pro": "Edu Pro",
+    "sci": "Academic Researchers",
+    "sci_plus": "Academic Researchers Plus",
+}
+
+
 def codex_limits():
     settings = CODEX / "config.toml"
     login = read_json(CODEX / "auth.json")
@@ -313,10 +334,10 @@ def codex_limits():
                 limits.append(limit(window.get("windowDurationMins") or 0, window["usedPercent"], window.get("resetsAt"), name))
     spending = main.get("individualLimit")
     if spending:
-        limits.append(limit(43200, 100 - spending["remainingPercent"], spending.get("resetsAt")))
+        limits.append({**limit(0, 100 - spending["remainingPercent"], spending.get("resetsAt")), "spending": True})
     limits.sort(key=lambda entry: entry["name"] != "")
-    plan = re.sub(r"^self_serve_|_cbp_.*|_usage_based$", "", main.get("planType") or "")
-    return plan.replace("_", " ").capitalize(), limits
+    plan = main.get("planType") or ""
+    return CODEX_PLANS.get(plan) or plan.replace("_", " ").capitalize(), limits
 
 
 def ask(server, pending, number, method, params):
@@ -389,12 +410,16 @@ def opencode_limits():
             if error.code == 401:
                 problem = problem or "signed_out"
             continue
+        usage = answer.get("usage") or answer
         limits = []
         for key, minutes in (("rolling", 300), ("weekly", 10080), ("monthly", 43200)):
-            window = answer["usage"].get(key)
+            window = usage.get(key) or usage.get(key + "Usage")
             if window:
-                used = 100 if window.get("status") == "rate-limited" else window["percent"]
-                limits.append(limit(minutes, used, window.get("resetsAt") and seconds(window["resetsAt"])))
+                used = 100 if window.get("status") == "rate-limited" else window["percent"] if "percent" in window else window["usagePercent"]
+                resets = seconds(window["resetsAt"]) if window.get("resetsAt") else window.get("resetInSec") and time.time() + window["resetInSec"]
+                limits.append(limit(minutes, used, resets))
+        if not limits:
+            raise Problem("failed")
         return "Go", limits
     if problem:
         raise Problem(problem)

@@ -17,6 +17,7 @@
   "hour_limit": "Limit {n}-godzinny",
   "weekly_limit": "Limit tygodniowy",
   "monthly_limit": "Limit miesięczny",
+  "spend_limit": "Limit wydatków",
   "resets_in": "Odnowi się za {time}",
   "signed_out": "Zaloguj się do {name}, aby zobaczyć limity",
   "expired": "Otwórz {name}, aby odnowić logowanie",

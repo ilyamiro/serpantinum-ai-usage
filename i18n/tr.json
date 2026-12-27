@@ -17,6 +17,7 @@
   "hour_limit": "{n} saatlik limit",
   "weekly_limit": "Haftalık limit",
   "monthly_limit": "Aylık limit",
+  "spend_limit": "Harcama limiti",
   "resets_in": "{time} sonra sıfırlanır",
   "signed_out": "Limitleri görmek için {name} oturumu açın",
   "expired": "Oturumu yenilemek için {name} uygulamasını açın",

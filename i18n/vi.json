@@ -17,6 +17,7 @@
   "hour_limit": "Giới hạn {n} giờ",
   "weekly_limit": "Giới hạn tuần",
   "monthly_limit": "Giới hạn tháng",
+  "spend_limit": "Giới hạn chi tiêu",
   "resets_in": "Đặt lại sau {time}",
   "signed_out": "Đăng nhập {name} để xem giới hạn",
   "expired": "Mở {name} để gia hạn đăng nhập",

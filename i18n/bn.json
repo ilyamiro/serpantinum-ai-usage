@@ -17,6 +17,7 @@
   "hour_limit": "{n} ঘণ্টার সীমা",
   "weekly_limit": "সাপ্তাহিক সীমা",
   "monthly_limit": "মাসিক সীমা",
+  "spend_limit": "খরচের সীমা",
   "resets_in": "{time} পরে রিসেট",
   "signed_out": "সীমা দেখতে {name}-এ সাইন ইন করুন",
   "expired": "সাইন-ইন নবায়ন করতে {name} খুলুন",

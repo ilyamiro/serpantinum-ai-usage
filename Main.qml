@@ -106,6 +106,7 @@ PluginMain {
 
     function limitName(limit) {
         if (limit.name !== "") return limit.name + (limit.minutes > 0 ? " · " + shortSpan(limit.minutes) : "");
+        if (limit.spending) return plugin.t("spend_limit", "Spend limit");
         if (limit.minutes >= 40000) return plugin.t("monthly_limit", "Monthly limit");
         if (limit.minutes >= 10000) return plugin.t("weekly_limit", "Weekly limit");
         if (limit.minutes > 0) return plugin.t("hour_limit", "{n}-hour limit").replace("{n}", Math.round(limit.minutes / 60));

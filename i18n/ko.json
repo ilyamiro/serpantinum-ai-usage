@@ -17,6 +17,7 @@
   "hour_limit": "{n}시간 한도",
   "weekly_limit": "주간 한도",
   "monthly_limit": "월간 한도",
+  "spend_limit": "지출 한도",
   "resets_in": "{time} 후 초기화",
   "signed_out": "한도를 보려면 {name}에 로그인하세요",
   "expired": "{name}을(를) 열어 로그인을 갱신하세요",

@@ -17,6 +17,7 @@
   "hour_limit": "{n} 小时限额",
   "weekly_limit": "每周限额",
   "monthly_limit": "每月限额",
+  "spend_limit": "支出限额",
   "resets_in": "{time}后重置",
   "signed_out": "登录 {name} 以查看限额",
   "expired": "打开 {name} 以更新登录",
