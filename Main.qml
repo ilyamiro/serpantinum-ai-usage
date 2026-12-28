@@ -83,6 +83,14 @@ PluginMain {
         return plugin.t("tokens_today", "{n} tokens today").replace("{n}", compact(assistant.today));
     }
 
+    function paid(assistant) {
+        return assistant.problem === "" && assistant.limits.length === 0 && assistant.spent > 0;
+    }
+
+    function money(dollars) {
+        return "≈ $" + Math.max(0.01, dollars).toFixed(2);
+    }
+
     function peak(assistant) {
         return assistant.limits.filter(limit => limit.name === "").reduce((most, limit) => Math.max(most, limit.used), -1);
     }
@@ -142,7 +150,7 @@ PluginMain {
             "no_program": plugin.t("no_program", "Install the {program} command to see its limits"),
             "no_network": plugin.t("no_network", "Allow internet access in the settings of this plugin to see limits")
         };
-        if (assistant.problem === "") return assistant.limits.length === 0 ? plugin.t("no_limits", "No plan limits") : "";
+        if (assistant.problem === "") return assistant.limits.length === 0 && !paid(assistant) ? plugin.t("no_limits", "No plan limits") : "";
         const text = texts[assistant.problem].replace("{name}", assistant.name).replace("{program}", programs[assistant.id]);
         if (assistant.limits.length === 0) return text;
         const moment = new Date(assistant.checked * 1000);
@@ -174,7 +182,7 @@ PluginMain {
             if (root.assistants.length === 0) return root.notice.title;
             return root.assistants.map(assistant => assistant.name + ": " + (assistant.limits.length > 0
                 ? assistant.limits.map(limit => root.limitName(limit) + " " + Math.round(limit.used) + "%").join(", ")
-                : root.problemText(assistant))).join("\n");
+                : (root.paid(assistant) ? plugin.t("spent", "Spent in 7 days") + " " + root.money(assistant.spent) : root.problemText(assistant)))).join("\n");
         }
     }
 }

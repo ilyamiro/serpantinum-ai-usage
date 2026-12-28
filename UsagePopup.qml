@@ -186,6 +186,26 @@ Popup {
                         }
                     }
 
+                    RowLayout {
+                        Layout.fillWidth: true
+                        visible: root.assistant !== null && root.main.paid(root.assistant)
+                        layoutDirection: Shell.I18n.layoutDirection
+                        spacing: plugin.s(8)
+
+                        PluginText {
+                            Layout.fillWidth: true
+                            horizontalAlignment: Shell.I18n.textAlignment
+                            text: plugin.t("spent", "Spent in 7 days")
+                            font.bold: true
+                            elide: Text.ElideRight
+                        }
+
+                        PluginText {
+                            text: root.assistant ? root.main.money(root.assistant.spent) : ""
+                            font.bold: true
+                        }
+                    }
+
                     PluginText {
                         Layout.fillWidth: true
                         visible: text !== ""

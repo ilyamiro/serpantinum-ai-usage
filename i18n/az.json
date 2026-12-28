@@ -18,6 +18,7 @@
   "weekly_limit": "Həftəlik limit",
   "monthly_limit": "Aylıq limit",
   "spend_limit": "Xərc limiti",
+  "spent": "7 gündə xərclənib",
   "resets_in": "{time} sonra sıfırlanır",
   "signed_out": "Limitləri görmək üçün {name} hesabına daxil olun",
   "expired": "Girişi yeniləmək üçün {name} proqramını açın",

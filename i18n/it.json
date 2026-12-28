@@ -18,6 +18,7 @@
   "weekly_limit": "Limite settimanale",
   "monthly_limit": "Limite mensile",
   "spend_limit": "Limite di spesa",
+  "spent": "Spesi in 7 giorni",
   "resets_in": "Si azzera tra {time}",
   "signed_out": "Accedi a {name} per vedere i suoi limiti",
   "expired": "Apri {name} per rinnovare l’accesso",

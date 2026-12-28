@@ -22,7 +22,7 @@ except ImportError:
     zstd = None
 
 DAYS = 7
-CACHE = 2
+CACHE = 3
 UNREADABLE = (OSError, EOFError, zstd.ZstdError) if zstd else (OSError, EOFError)
 HOME = Path.home()
 CLAUDE = Path(os.environ.get("CLAUDE_CONFIG_DIR") or HOME / ".claude")
@@ -125,6 +125,11 @@ def save(db, key, moment, model, fresh, output, cached, session=None):
         db.execute("INSERT OR IGNORE INTO replies VALUES (?, ?)", (session, key))
 
 
+def spend(db, key, moment, dollars):
+    if moment >= since and isinstance(dollars, (int, float)) and 0 < dollars < 1e9:
+        db.execute("REPLACE INTO spent VALUES (?, ?, ?)", (key, moment, dollars))
+
+
 def claude_line(entry, state, path):
     if entry["type"] == "cost-state":
         start = entry["startTime"] / 1000
@@ -134,7 +139,7 @@ def claude_line(entry, state, path):
             model = model.removesuffix("[1m]")
             models[model] = [sum(pair) for pair in zip(counts, models.get(model, (0, 0, 0)))]
         state.setdefault("totals", []).append(
-            {"start": start, "session": entry["sessionId"], "time": max(start, state.get("last", 0)), "until": None, "models": models})
+            {"start": start, "session": entry["sessionId"], "time": max(start, state.get("last", 0)), "until": None, "models": models, "cost": entry.get("totalCostUSD")})
         return None
     if entry["type"] != "assistant":
         return None
@@ -199,7 +204,9 @@ def claude_background(db):
         own = {key for total in totals for key in sessions.get(total["session"], ())}
         replies = {key: reply for held in sessions.values() if not own.isdisjoint(held) for key, reply in held.items()}
         db.execute("DELETE FROM usage WHERE key GLOB ?", (f"background:{start}:*",))
+        db.execute("DELETE FROM spent WHERE key GLOB ?", (f"{start}:*",))
         counted = {}
+        paid = 0
         for index, total in enumerate(sorted(totals, key=lambda total: total["time"])):
             replied = {}
             for moment, model, *counts in replies.values():
@@ -215,6 +222,9 @@ def claude_background(db):
                 before = counted.get(model, (0, 0, 0))
                 save(db, f"background:{start}:{index}:{model}", total["time"], model, *(max(0, new - old) for new, old in zip(counts, before)))
                 counted[model] = [max(pair) for pair in zip(counts, before)]
+            cost = total["cost"] if isinstance(total["cost"], (int, float)) else 0
+            spend(db, f"{start}:{index}", total["time"], cost - paid)
+            paid = max(paid, cost)
 
 
 def codex_usage(db):
@@ -254,6 +264,7 @@ def opencode_usage(db):
             cache = tokens.get("cache") or {}
             save(db, key, entry["time"]["created"] / 1000, entry.get("modelID") or (entry.get("model") or {}).get("id") or "",
                  tokens.get("input", 0) + cache.get("write", 0), tokens.get("output", 0) + tokens.get("reasoning", 0), cache.get("read", 0))
+            spend(db, key, entry["time"]["created"] / 1000, entry.get("cost"))
         except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
             continue
 
@@ -492,8 +503,10 @@ def main():
             "CREATE TABLE IF NOT EXISTS usage (key TEXT PRIMARY KEY, time REAL, model TEXT, input INT, output INT, cached INT) WITHOUT ROWID;"
             "CREATE TABLE IF NOT EXISTS files (path TEXT PRIMARY KEY, offset INT, state TEXT) WITHOUT ROWID;"
             "CREATE TABLE IF NOT EXISTS replies (session TEXT, key TEXT, PRIMARY KEY (session, key)) WITHOUT ROWID;"
+            "CREATE TABLE IF NOT EXISTS spent (key TEXT PRIMARY KEY, time REAL, dollars REAL) WITHOUT ROWID;"
             "CREATE TABLE IF NOT EXISTS limits (id INTEGER PRIMARY KEY, time REAL, plan TEXT, limits TEXT);")
         db.execute("DELETE FROM usage WHERE time < ?", (since,))
+        db.execute("DELETE FROM spent WHERE time < ?", (since,))
         db.execute("DELETE FROM replies WHERE key NOT IN (SELECT key FROM usage)")
         db.executemany("DELETE FROM files WHERE path = ?", [row for row in db.execute("SELECT path FROM files").fetchall() if not os.path.exists(row[0])])
         try:
@@ -507,6 +520,7 @@ def main():
             "SELECT date(time, 'unixepoch', 'localtime') AS day, sum(input), sum(output), sum(cached) FROM usage GROUP BY day")}
         dates = [(today - timedelta(days=back)).strftime("%Y-%m-%d") for back in reversed(range(DAYS))]
         report["days"] = [dict(zip(("date", "input", "output", "cached"), [date, *used.get(date, (0, 0, 0))])) for date in dates]
+        report["spent"] = db.execute("SELECT total(dollars) FROM spent").fetchone()[0]
         report["models"] = [{"id": model, "tokens": tokens} for model, tokens in db.execute(
             "SELECT model, sum(input + output + cached) AS tokens FROM usage GROUP BY model ORDER BY tokens DESC")]
     print(json.dumps(report))

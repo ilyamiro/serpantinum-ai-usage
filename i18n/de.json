@@ -18,6 +18,7 @@
   "weekly_limit": "Wochenlimit",
   "monthly_limit": "Monatslimit",
   "spend_limit": "Ausgabenlimit",
+  "spent": "In 7 Tagen ausgegeben",
   "resets_in": "Neu in {time}",
   "signed_out": "Melde dich bei {name} an, um die Limits zu sehen",
   "expired": "Öffne {name}, um die Anmeldung zu erneuern",

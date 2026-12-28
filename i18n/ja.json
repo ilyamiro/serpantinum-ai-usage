@@ -18,6 +18,7 @@
   "weekly_limit": "週間の上限",
   "monthly_limit": "月間の上限",
   "spend_limit": "利用額の上限",
+  "spent": "7日間の支出",
   "resets_in": "{time}後にリセット",
   "signed_out": "上限を見るには {name} にサインインしてください",
   "expired": "{name} を開いてサインインを更新してください",

@@ -18,6 +18,7 @@
   "weekly_limit": "Tjedni limit",
   "monthly_limit": "Mjesečni limit",
   "spend_limit": "Limit potrošnje",
+  "spent": "Potrošeno u 7 dana",
   "resets_in": "Obnavlja se za {time}",
   "signed_out": "Prijavite se na {name} da vidite limite",
   "expired": "Otvorite {name} da obnovite prijavu",

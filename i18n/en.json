@@ -18,6 +18,7 @@
   "weekly_limit": "Weekly limit",
   "monthly_limit": "Monthly limit",
   "spend_limit": "Spend limit",
+  "spent": "Spent in 7 days",
   "resets_in": "Resets in {time}",
   "signed_out": "Sign in to {name} to see its limits",
   "expired": "Open {name} to renew its sign-in",

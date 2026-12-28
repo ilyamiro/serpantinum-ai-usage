@@ -18,6 +18,7 @@
   "weekly_limit": "每週限額",
   "monthly_limit": "每月限額",
   "spend_limit": "支出限額",
+  "spent": "7 天支出",
   "resets_in": "{time}後重設",
   "signed_out": "登入 {name} 以查看限額",
   "expired": "開啟 {name} 以更新登入",
