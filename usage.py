@@ -258,8 +258,19 @@ def opencode_usage(db):
             continue
 
 
+def claude_pays_per_use():
+    account = read_json((CLAUDE if os.environ.get("CLAUDE_CONFIG_DIR") else HOME) / ".claude.json")
+    settings = read_json(CLAUDE / "settings.json")
+    env = {**os.environ, **(settings.get("env") or {})}
+    names = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY")
+    approved = (account.get("customApiKeyResponses") or {}).get("approved")
+    return bool(account.get("primaryApiKey") or approved or settings.get("apiKeyHelper") or any(env.get(name) for name in names))
+
+
 def claude_limits():
     login = read_json(CLAUDE / ".credentials.json").get("claudeAiOauth") or {}
+    if (not login.get("accessToken") or login.get("expiresAt", 0) <= time.time() * 1000) and claude_pays_per_use():
+        return "", []
     if not login.get("accessToken"):
         raise Problem("signed_out")
     if login.get("expiresAt", 0) <= time.time() * 1000:
@@ -275,6 +286,9 @@ def claude_limits():
         if model.get("display_name") and entry.get("percent") is not None:
             minutes = 10080 if "week" in entry.get("kind", "") else 300
             limits.append(limit(minutes, entry["percent"], entry.get("resets_at") and seconds(entry["resets_at"]), model["display_name"]))
+    spend = answer.get("spend") or {}
+    if not limits and spend.get("limit") and spend.get("percent") is not None:
+        limits.append({**limit(0, spend["percent"], 0), "spending": True})
     return (login.get("subscriptionType") or "").capitalize(), limits
 
 
@@ -301,8 +315,11 @@ CODEX_PLANS = {
 
 def codex_limits():
     settings = CODEX / "config.toml"
+    settings = settings.read_text(encoding="utf-8") if settings.is_file() else ""
     login = read_json(CODEX / "auth.json")
-    if not login and not (settings.is_file() and "cli_auth_credentials_store" in settings.read_text(encoding="utf-8")):
+    if not login and "cli_auth_credentials_store" not in settings:
+        if os.environ.get("CODEX_API_KEY") or re.search(r"^\s*model_provider\s*=\s*[\"'](?!openai[\"'])", settings, re.MULTILINE):
+            return "", []
         raise Problem("signed_out")
     if login.get("OPENAI_API_KEY") and not login.get("tokens"):
         return "", []

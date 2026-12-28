@@ -29,7 +29,7 @@ Limits come from each service, with the sign-in the assistant already has:
 | Antigravity | Asks the `agy` command |
 | OpenCode | Asks `opencode.ai`, or the OpenCode server you signed in to, with your saved sign-in, for the Go plan |
 
-The plugin never changes or logs a sign-in, and sends it nowhere else. `codex` and `agy` start as they always do, so they may renew their own sign-in, update themselves or connect to the MCP servers you set up for them. API keys and other plans without limits show only tokens.
+The plugin never changes or logs a sign-in, and sends it nowhere else. `codex` and `agy` start as they always do, so they may renew their own sign-in, update themselves or connect to the MCP servers you set up for them. If you pay per use, with an API key or a cloud provider, there are no limits to show: the bar shows the tokens of today instead.
 
 ## Commands
 

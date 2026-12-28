@@ -7,10 +7,10 @@ BarFace {
     id: root
 
     readonly property var main: plugin ? plugin.main : null
-    readonly property var limited: main ? main.assistants.filter(assistant => main.peak(assistant) >= 0) : []
+    readonly property var limited: main ? main.assistants.filter(assistant => main.peak(assistant) >= 0 || (assistant.problem === "" && assistant.models.length > 0)) : []
     readonly property var chips: {
         if (limited.length === 0) return isPreview ? [{ "id": "claude", "used": 42 }] : [{ "id": main && main.current ? main.current.id : "", "used": -1 }];
-        const list = limited.map(assistant => ({ "id": assistant.id, "used": main.peak(assistant) }));
+        const list = limited.map(assistant => ({ "id": assistant.id, "used": main.peak(assistant), "today": assistant.today }));
         return plugin.setting("show") === "closest" ? [list.reduce((most, chip) => chip.used > most.used ? chip : most)] : list;
     }
 
@@ -148,8 +148,8 @@ BarFace {
                 }
 
                 PluginText {
-                    visible: chip.modelData.used >= 0 && plugin.setting("showPercent")
-                    text: Math.round(chip.modelData.used) + (root.isVertical ? "" : "%")
+                    visible: (chip.modelData.used >= 0 || chip.modelData.today !== undefined) && plugin.setting("showPercent")
+                    text: chip.modelData.used >= 0 ? Math.round(chip.modelData.used) + (root.isVertical ? "" : "%") : root.main.compact(chip.modelData.today)
                     font.pixelSize: root.s(root.isVertical ? 11 : 13)
                     font.bold: true
                     color: chip.tint
