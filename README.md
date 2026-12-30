@@ -14,7 +14,7 @@ How much of your AI assistants you have used, in the bar of [Serpantinum](https:
 serpantinum plugin install serpantinum.ai-usage
 ```
 
-It needs `python3`. Add **AI Usage** to the bar, hover it for a summary and click it for the rest. A middle click refreshes it, and it refreshes by itself every 5 minutes.
+It needs `python3`. Add **AI Usage** to the bar, hover it for a summary and click it for the rest, or open it from the launcher. A middle click refreshes it, and it refreshes by itself every 5 minutes.
 
 ## Where the numbers come from
 
