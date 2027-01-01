@@ -8,12 +8,18 @@ SettingsCard {
     id: root
 
     readonly property string moduleId: "p:" + plugin.id + "/usage"
+    readonly property bool placed: Shell.PluginManager.settingsCards.some(card => card.barModule === moduleId)
     readonly property string standard: "text"
 
     baseColor: Qt.alpha(plugin.theme.surface1, 0.35)
+    visible: placed && row.reveal > 0
+    implicitHeight: placed ? row.implicitHeight : 0
 
     SettingsRow {
-        visible: root.plugin.setting("showPercent") && Shell.PluginManager.settingsCards.some(card => card.barModule === root.moduleId)
+        id: row
+
+        searchable: root.placed
+        hiddenByConfig: !root.plugin.setting("showPercent")
         rootObj: root.rootObj
         settingId: "bar_" + root.moduleId + "_accent"
         searchKeywords: "accent color colour theme highlight palette " + root.plugin.name
