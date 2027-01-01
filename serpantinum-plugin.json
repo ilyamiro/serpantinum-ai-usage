@@ -8,6 +8,7 @@
   "license": "MIT",
   "homepage": "https://github.com/ilyamiro/serpantinum-ai-usage",
   "tags": ["ai", "claude code", "codex", "antigravity", "opencode", "usage", "limits", "tokens"],
+  "serpantinum": ">=2.8.3",
   "api": 1,
   "icon": "󰚩",
   "i18n": "i18n",
@@ -27,6 +28,9 @@
     "menuItems": [
       { "id": "usage", "name": "@name", "icon": "󰚩", "action": { "popup": "usage" } }
     ],
+    "settingsCards": [
+      { "id": "accent", "page": "bar-modules", "barModule": "usage", "file": "AccentCard.qml" }
+    ],
     "settings": [
       {
         "key": "show",
@@ -36,9 +40,10 @@
         "options": [
           { "value": "all", "label": "@show_all" },
           { "value": "closest", "label": "@show_closest" }
-        ]
+        ],
+        "barModule": "usage"
       },
-      { "key": "showPercent", "type": "switch", "label": "@set_percent", "default": true }
+      { "key": "showPercent", "type": "switch", "label": "@set_percent", "default": true, "barModule": "usage" }
     ]
   }
 }

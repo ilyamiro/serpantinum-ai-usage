@@ -14,6 +14,8 @@ BarFace {
         return plugin.setting("show") === "closest" ? [list.reduce((most, chip) => chip.used > most.used ? chip : most)] : list;
     }
 
+    readonly property color accent: plugin.theme.accentColor(plugin.setting("barAccent", "text"))
+
     onClicked: mouse => {
         const point = content.mapFromItem(root, mouse.x, mouse.y);
         const id = chips.map(chip => chip.id).find((_, index) => {
@@ -126,7 +128,7 @@ BarFace {
                 id: chip
 
                 required property var modelData
-                readonly property color tint: root.main ? root.main.levelColor(modelData.used, plugin.theme.text) : plugin.theme.text
+                readonly property color tint: root.main ? root.main.levelColor(modelData.used, root.accent) : root.accent
 
                 columns: root.isVertical ? 1 : 2
                 spacing: root.s(5)
